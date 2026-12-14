@@ -1,0 +1,1 @@
+{"name":"senja-jaga-posisi","private":true,"scripts":{"start":"node server.mjs","test":"node --test"},"type":"module"}

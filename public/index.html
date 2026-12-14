@@ -1,0 +1,43 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Senja Jaga Posisi — sizing & risk guard IDR-first di Solana</title>
+<style>body{font-family:system-ui,sans-serif;background:#1a1025;color:#f5ead9;margin:0;padding:24px}main{max-width:860px;margin:auto}
+h1{margin:.2em 0}.sub{opacity:.85}.card{background:#2a1b3d;border:1px solid #4a3266;border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;font-size:.85em;opacity:.85;margin-top:10px}input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #4a3266;background:#1a1025;color:#f5ead9;font-size:1em;box-sizing:border-box}
+button{margin-top:14px;background:#f59e0b;color:#1a1025;border:0;padding:12px 20px;border-radius:10px;font-weight:700;cursor:pointer}
+.verdict{font-size:1.5em;font-weight:800}.AMAN{color:#4ade80}.STOP,.POSISI{color:#fbbf24}.JANGAN{color:#f87171}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid #4a3266;text-align:right}td:first-child,th:first-child{text-align:left}
+.big{font-size:1.3em;font-weight:700}.muted{opacity:.75;font-size:.9em}</style></head><body><main>
+<h1>🌇 Senja Jaga Posisi</h1>
+<p class="sub">Berapa besar posisi yang aman? Dihitung dalam <b>rupiah</b>, dari budget risiko kamu dan gerak asli tokennya (CoinGecko), untuk token Solana. Spot saja, tanpa leverage, tanpa seed phrase.</p>
+<div class="card">
+<label>Modal (IDR)</label><input id="capital" type="number" value="10000000">
+<label>Token Solana</label><select id="symbol"><option>SOL</option><option>USDC</option><option>JUP</option><option>BONK</option><option>PYTH</option><option>RAY</option></select>
+<label>Risiko per trade (% modal)</label><input id="risk" type="number" value="1" step="0.25">
+<label>Jarak stop-loss (%)</label><input id="stop" type="number" value="8" step="0.5">
+<label>Wallet Solana (opsional, read-only — cek eksposur sekarang)</label><input id="wallet" placeholder="alamat publik wallet">
+<button onclick="go()">Hitung posisi aman</button>
+</div>
+<div class="card" id="out">Memuat harga live…</div>
+<p class="muted">Data: CoinGecko API (harga IDR + perubahan 24j/7h) · Solana mainnet JSON-RPC (read-only). Alat perencanaan risiko, bukan saran keuangan. Tidak pernah meminta seed/private key, tidak menandatangani transaksi.</p>
+</main><script>
+const idr=n=>"Rp"+Math.round(n).toLocaleString("id-ID");
+async function go(){
+ const q=new URLSearchParams({capital:capital.value,risk:risk.value,stop:stop.value,symbol:symbol.value});
+ if(wallet.value.trim())q.set("wallet",wallet.value.trim());
+ out.textContent="Menghitung…";
+ const d=await(await fetch("/api/plan?"+q)).json();
+ if(d.error){out.textContent="Error: "+d.error;return}
+ const p=d.plan,t=d.token;
+ out.innerHTML=`<div class="verdict ${p.verdict.split(" ")[0]}">${p.verdict}</div><p>${p.verdictReason}</p>
+ <p>${t.symbol} @ <span class="big">${idr(t.priceIdr)}</span> · 24j ${t.change24h.toFixed(2)}% · 7h ${t.change7d.toFixed(2)}% · stop wajar min ${p.minStopPct.toFixed(1)}%</p>
+ <p>Posisi aman: <span class="big">${idr(p.positionIdr)}</span> (${p.positionPctOfCapital.toFixed(1)}% modal) = ${p.units.toFixed(6)} ${t.symbol}<br>
+ Budget risiko ${idr(p.riskBudgetIdr)} · stop di ${idr(p.stopPriceIdr)} · rugi maks di stop ${idr(p.lossAtStopIdr)}</p>
+ <h3>Tangga entry</h3><table><tr><th>Porsi</th><th>Harga</th><th>Nominal</th></tr>
+ ${p.ladder.map(r=>`<tr><td>${r.weightPct}%</td><td>${idr(r.priceIdr)}</td><td>${idr(r.amountIdr)}</td></tr>`).join("")}</table>
+ <p class="muted">Harga rata-rata tangga: ${idr(p.blendedEntryIdr)}</p>
+ <h3>Skenario</h3><table><tr><th>Skenario</th><th>Gerak</th><th>PnL</th></tr>
+ ${p.scenarios.map(s=>`<tr><td>${s.label}</td><td>${s.movePct>0?"+":""}${s.movePct.toFixed(1)}%</td><td>${s.pnlIdr>=0?"+":"-"}${idr(Math.abs(s.pnlIdr))}</td></tr>`).join("")}</table>
+ ${d.wallet?`<p>Wallet slot ${d.wallet.slot}: ter-value ${idr(d.wallet.totalIdr)} · eksposur ${t.symbol} sekarang ${d.wallet.exposurePct.toFixed(1)}% modal · ${d.wallet.unvaluedAccounts} akun token lain tidak di-value.</p>`:""}`;
+}
+go();
+</script></body></html>
